@@ -79,3 +79,51 @@ Two implementation details matter for correctness:
 
 - **Validate detected anomalies against the 2024 calendar**: Cross-check flagged days against holidays, major events, and weather conditions to confirm whether the statistical anomalies correspond to real-world causes and to distinguish genuine events from noise.
 - **Replace the manual weekday baseline with STL decomposition**: As a more formal approach, use STL (seasonal-trend decomposition via `statsmodels`) to separate trend, weekly seasonality, and residual components, then detect anomalies on the residuals. This provides a principled alternative to the hand-built weekday baseline.
+
+
+## Exploratory Data Analysis (Level 3)
+
+This phase answers seven core analytical questions about the cleaned dataset using Python (Polars for aggregation, Matplotlib for visualization). Each question is paired with the chart that best exposes the underlying pattern.
+
+### Questions Addressed
+
+1. **Trip distance distribution** — how are trip distances distributed across the dataset?
+2. **Fare amount normality** — is the fare amount normally distributed?
+3. **Duration vs. distance relationship** — how does trip duration relate to trip distance?
+4. **Passenger count effect on fare** — does the number of passengers influence the fare amount?
+5. **Correlation with total amount** — which variables correlate most strongly with the total fare?
+6. **Hourly revenue variation** — does average revenue differ across hours of the day?
+7. **Airport trip behavior** — do airport trips behave differently from regular trips?
+
+### Visualizations Produced
+
+For each question, the appropriate chart was generated:
+
+| # | Question | Chart Type |
+|---|---|---|
+| 1 | Distance distribution | Histogram (log-scaled x-axis) |
+| 2 | Fare normality | Histogram + Q-Q plot |
+| 3 | Duration vs. distance | Scatter plot (sampled) + trend line |
+| 4 | Passenger count effect | Box plot by passenger count |
+| 5 | Correlation with total | Correlation heatmap |
+| 6 | Hourly revenue | Dual-axis bar + line chart |
+| 7 | Airport vs. regular | Grouped comparison (hourly volume + income) |
+
+### Key Observations
+
+- **Distance distribution is right-skewed**: most trips are short (1–3 miles), with a long tail of longer trips. A log scale makes the shape readable.
+- **Fare amount is not normal**: it is heavily right-skewed with a pronounced mode around the base fare, plus a secondary bump from flat-rate airport fares. Normality tests (Shapiro-Wilk / Anderson-Darling) reject the normal hypothesis.
+- **Duration and distance are positively correlated but not linearly**: short trips show high variance in duration (traffic), while long trips converge toward highway speeds.
+- **Passenger count has weak effect on fare**: the median fare is nearly flat across passenger counts 1–4, confirming that fare is driven by distance and time, not occupancy.
+- **Total amount correlates most with fare amount and distance**; tip amount correlates with fare but with high dispersion.
+- **Hourly revenue is not uniform**: airport trips peak in early morning (5–7) and evening (18–23), with a deep trough between 2 and 4 AM.
+- **Airport trips differ measurably from regular trips** in volume distribution, average income, and trip duration, which justifies treating them as a separate segment in modeling.
+
+### Why This Matters for Modeling
+
+The EDA results directly inform downstream decisions:
+
+- The **non-normality of fare** argues against linear models assuming Gaussian errors; robust or tree-based methods are preferable.
+- The **airport segment's distinct behavior** supports either a separate model or an explicit `is_airport` feature.
+- The **hourly pattern** justifies including hour-of-day (and possibly cyclical encoding) as a feature.
+- The **weak passenger-count effect** suggests it can be dropped or kept only as a low-importance control variable.
